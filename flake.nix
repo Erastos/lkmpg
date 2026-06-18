@@ -40,11 +40,16 @@
      initramfs = buildLib.buildInitramfs {
        inherit kernel;
      };
+
+     runQemu = buildLib.buildQemuCmd {inherit kernel initramfs;};
    in
    {
      packages.${system} = {
-       inherit kernel initramfs;
-       default = kernel;
+       inherit kernel initramfs runQemu;
+     };
+     devShells.${system}.default = pkgs.mkShell {
+       nativeBuildInputs = [ pkgs.qemu ];
+       KERNEL = kernel.dev;
      };
    };
 }
