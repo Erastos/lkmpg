@@ -13,10 +13,11 @@
      system = "x86_64-linux";
      pkgs = nixpkgs.legacyPackages.${system};
      buildLib = kernelFlake.lib.builders { inherit pkgs; };
+     buildCModule = buildLib.buildCModule { inherit kernel; };
      linuxConfigs = pkgs.callPackage "${kernelFlake}/configs/kernel.nix" {
        enableBPF = false;
        enableRust = false;
-       enableKdf = false;
+       enableKdf = true;
      };
      inherit (linuxConfigs) kernelArgs kernelConfig;
      configModule = buildLib.buildKernelConfigModule {
@@ -28,6 +29,12 @@
        inherit configModule kernel nixpkgs;
      };
 
+     module = (buildCModule { name = "modules"; src = ./examples; }).overrideAttrs (_: {
+      KDIR = "${kernel.dev}/lib/modules/${kernel.modDirVersion}/build";
+    });
+
+     modules = [ module ];
+
      kernelDrv = buildLib.buildKernel {
        inherit (kernelArgs) src modDirVersion version;
        kernelPatches = [];
@@ -38,10 +45,22 @@
      kernel = linuxDrv.kernel;
 
      initramfs = buildLib.buildInitramfs {
-       inherit kernel;
+       inherit kernel modules;
      };
 
-     runQemu = buildLib.buildQemuCmd {inherit kernel initramfs;};
+     runQemu = (buildLib.buildQemuCmd { inherit kernel initramfs; }).overrideAttrs (prev: {
+       text = ''
+       sudo qemu-system-x86_64 \
+         -enable-kvm \
+         -kernel ${kernel}/bzImage \
+         -initrd ${initramfs}/initrd.gz \
+         -nographic -append "console=ttyS0" \
+         -no-reboot \
+         -s
+
+       '';
+     });
+
    in
    {
      packages.${system} = {

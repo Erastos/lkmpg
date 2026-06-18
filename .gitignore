@@ -45,4 +45,5 @@ expected-format
 devtools/.cache/
 devtools/config.local
 
-result/
+result
+claudetmp/
