@@ -44,3 +44,5 @@ expected-format
 # devtools build cache and local overrides
 devtools/.cache/
 devtools/config.local
+
+result/
